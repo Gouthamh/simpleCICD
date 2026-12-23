@@ -44,14 +44,39 @@ jobs:
         run: |
           docker rm -f "${{ inputs.container_name }}" || true
 
+      - name: Free Host Port
+        env:
+          PORT_MAPPING: ${{ inputs.port }}
+        run: |
+          HOST_PORT="${PORT_MAPPING%%:*}"
+
+          echo "Checking host port: ${HOST_PORT}"
+
+          CONFLICTING_CONTAINERS=$(docker ps -q --filter "publish=${HOST_PORT}")
+
+          if [ -n "$CONFLICTING_CONTAINERS" ]; then
+            echo "Stopping containers using port ${HOST_PORT}..."
+
+            docker rm -f $CONFLICTING_CONTAINERS
+          else
+            echo "No conflicting Docker containers found."
+          fi
+
       - name: Deploy New Container
         run: |
           docker run -d \
             -p "${{ inputs.port }}" \
             --name "${{ inputs.container_name }}" \
+            --restart unless-stopped \
             "${{ inputs.image_name }}:${{ github.sha }}"
 
       - name: Verify Deployment
         run: |
-          docker ps
+          echo "Checking deployment..."
+
+          docker ps --filter "name=${{ inputs.container_name }}"
+
+          docker inspect "${{ inputs.container_name }}" \
+            --format='Container status: {{.State.Status}}'
+
           docker logs --tail 20 "${{ inputs.container_name }}"
