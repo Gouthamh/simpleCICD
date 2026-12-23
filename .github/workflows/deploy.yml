@@ -1,0 +1,57 @@
+
+name: Reusable Docker Deploy
+
+on:
+  workflow_call:
+    inputs:
+      image_name:
+        required: false
+        type: string
+        default: myfirstimage
+
+      container_name:
+        required: false
+        type: string
+        default: myfirstcontainer
+
+      runner_label:
+        required: false
+        type: string
+        default: dev-ec2
+
+      port:
+        required: false
+        type: string
+        default: "80:80"
+
+jobs:
+  deploy:
+    name: Deploy on EC2
+    runs-on: [self-hosted, Linux, X64, "${{ inputs.runner_label }}"]
+
+    steps:
+      - name: Download Docker Image Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+          path: ./docker-image
+
+      - name: Load Docker Image
+        run: |
+          docker load -i ./docker-image/docker-image.tar
+
+      - name: Stop and Remove Existing Container
+        run: |
+          docker rm -f "${{ inputs.container_name }}" || true
+
+      - name: Deploy New Container
+        run: |
+          docker run -d \
+            -p "${{ inputs.port }}" \
+            --name "${{ inputs.container_name }}" \
+            "${{ inputs.image_name }}:${{ github.sha }}"
+
+      - name: Verify Deployment
+        run: |
+          docker ps
+          docker logs --tail 20 "${{ inputs.container_name }}"

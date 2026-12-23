@@ -1,0 +1,27 @@
+
+name: Docker CICD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+
+  build:
+    name: Build Docker Image
+    uses: ./.github/workflows/build.yml
+    with:
+      image_name: myfirstimage
+
+  deploy:
+    name: Deploy on DEV EC2
+    needs: build
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_name: myfirstimage
+      container_name: myfirstcontainer
+      runner_label: dev-ec2
+      port: "80:80"

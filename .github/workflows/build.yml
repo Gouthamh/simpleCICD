@@ -1,0 +1,37 @@
+
+name: Reusable Docker Build
+
+on:
+  workflow_call:
+    inputs:
+      image_name:
+        required: false
+        type: string
+        default: myfirstimage
+
+jobs:
+  build:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image
+        run: |
+          docker build \
+            -t "${{ inputs.image_name }}:${{ github.sha }}" .
+
+      - name: Save Docker Image
+        run: |
+          docker save \
+            "${{ inputs.image_name }}:${{ github.sha }}" \
+            -o docker-image.tar
+
+      - name: Upload Docker Image Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: docker-image.tar
+          retention-days: 1
